@@ -20,7 +20,7 @@ Repeat the scene and route clearance checks with **FPVR > Courses > Validate Obs
 
 The guided practice scene is `Assets/FPVR/Tutorials/Scenes/FPVR_Tutorials.unity`. Use **FPVR > Tutorials > Open Tutorial Scene** to inspect it or **FPVR > Tutorials > Play Tutorial Scene** to test it directly. The Play shortcut temporarily overrides the editor's startup scene and restores it when you stop.
 
-The tutorial selection offers free flight plus three short courses. All are available immediately. Meadow and Practice Hangar provide two simple, visually distinct environments. Each course has at least two ordered checkpoints and a separate finish; the difficulty labels describe their relative progression while the geometry remains beginner-friendly.
+The tutorial selection offers free flight plus three short courses. All are available immediately. Meadow has wooded hills beyond the practice field, and Practice Hangar has a view of the airfield beyond its open end. Each course has at least two ordered checkpoints and a separate finish. The difficulty labels describe their relative progression while the geometry remains beginner-friendly.
 
 The committed tutorial scene contains its own saved copy of the existing drone and pilot rig. Tutorial geometry, gates, labels, and instructions are created at runtime by the tutorial scripts. It does not run `TrainingDemo` or change the shared flight scripts.
 
@@ -45,7 +45,7 @@ Both flight scenes are enabled in the shared build scene list. If a build profil
 
 ## Editing a lesson
 
-Change route positions and per-checkpoint instructions in `Assets/FPVR/Tutorials/Runtime/TutorialCourseCatalog.cs`. `TutorialWorld.cs` builds the wide gate openings and simple environments. Keep checkpoint positions clear of frames and walls because each completed checkpoint is also a recovery position. Keep a separate finish after the last checkpoint. No menu or flight-controller edits are needed to change a route.
+Change route positions and per-checkpoint instructions in `Assets/FPVR/Tutorials/Runtime/TutorialCourseCatalog.cs`. `TutorialWorld.cs` builds the wide gate openings and environments. `TutorialScenery.cs` builds the backgrounds as render-only geometry. Keep checkpoint positions clear of frames and walls because each completed checkpoint is also a recovery position. Keep a separate finish after the last checkpoint. No menu or flight-controller edits are needed to change a route.
 
 ## Automated verification
 
