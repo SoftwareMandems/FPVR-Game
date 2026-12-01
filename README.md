@@ -12,9 +12,9 @@ An FPV drone training game for Meta Quest, built in Unity. Fly a drone through a
 
 1. Clone the repo and open the folder in Unity Hub (**Add → Add project from disk**). The first import takes a few minutes.
 2. Import the drone model from the Asset Store. See [Drone model (Asset Store)](#drone-model-asset-store) below.
-3. Press **Play** in Unity, then click **Start Flight** in the FPVR menu to load the training course.
+3. Press **Play** in Unity, then choose **Select Level** in the FPVR menu. Choose a tutorial, free flight, or a regular obstacle course to open its briefing. **Demo course** opens the original training course.
 
-Open `Assets/FPVR/Scenes/MainMenu.unity` to edit the menu in the Hierarchy. The scene list in **File → Build Profiles** starts with `MainMenu`, followed by `FPVR_Demo`.
+Open `Assets/FPVR/Scenes/MainMenu.unity` to edit the startup menu in the Hierarchy. The scene list in **File → Build Profiles** starts with `MainMenu` and includes both level scenes and the original `FPVR_Demo` scene.
 
 Built players use Unity's built-in splash. **Show Splash Screen** and **Show Unity Logo** are already enabled under **Edit → Project Settings → Player → Splash Image**, where **Preview** shows the splash in the Game view.
 
@@ -45,9 +45,13 @@ The motors start as soon as you touch any flight control.
 | Throttle | Space up, Shift or Left Ctrl down | Left stick up/down | Left thumbstick up/down |
 | Reset | R | Y | X |
 | Chase camera (non-VR) | C | | |
-| Recenter VR view | V | | |
+| Open or close flight settings | Esc | | Menu / options button |
 
 Gamepad and Quest controllers use the Mode 2 stick layout.
+
+Use the flight settings to adjust pitch, roll, yaw, and throttle sensitivity. Each slider starts at 100%, and changes are saved for future flights. On desktop, drag the sliders or use the arrow keys. In VR, move a thumbstick up or down to select a row and left or right to adjust it. Press the right controller's A button to activate the selected option.
+
+In VR flight, the headset shows a fixed feed from the drone's camera. Turning or leaning your head keeps the same view from the drone. Turn on **Reduce Motion Sickness** in VR flight settings to add a soft, translucent border around the flight image. The setting is off by default and is saved for future VR flights.
 
 ## Playing in VR (Quest Link)
 
@@ -56,7 +60,7 @@ This runs the game from the Unity editor on your PC and streams it to the headse
 1. Install the **Meta Horizon Link** app on your PC and sign in with the same account as the headset.
 2. In the Link app, go to **Settings → General** and turn on **Unknown Sources**. Without this, Meta blocks the game because it hasn't been through the Quest Store review.
 3. Connect the headset with a USB-C cable (or Air Link). In the headset, open **Quick Settings → Link** and connect to your PC.
-4. Press **Play** in Unity. In the headset, point either controller at **Start Flight** and squeeze and release the trigger.
+4. Press **Play** in Unity. In the headset, point either controller at **Select Level** and squeeze and release the trigger. Use the same trigger to pick an activity from the level list.
 
 OpenXR and the Quest controller profiles are switched on automatically by `Assets/FPVR/Editor/EnableQuestControllers.cs`. If VR doesn't start, run **FPVR → Set Up Quest VR** and restart Unity.
 
@@ -68,7 +72,7 @@ For a standalone Quest APK, install Android Build Support and select the Android
 |---|---|
 | `Assets/FPVR/Scenes/MainMenu.unity` | Editable startup menu with desktop and Quest input |
 | `Assets/FPVR/Scripts/DroneFlight.cs` | Flight physics and input (keyboard, gamepad, VR) |
-| `Assets/FPVR/Scripts/DroneView.cs` | FPV and chase camera, VR head tracking |
+| `Assets/FPVR/Scripts/DroneView.cs`, `VrFpvDisplay.cs` | FPV and chase cameras and the tracked VR display |
 | `Assets/FPVR/Scripts/TrainingDemo.cs` | Gate course, timer, HUD, propeller spin |
 | `Assets/FPVR/Scripts/TrainingGate.cs` | Gate pass detection and highlighting |
 | `Assets/FPVR/Scripts/SceneVisuals.cs` | Sky, lighting, post-processing and the grass field (applied at runtime) |
