@@ -172,21 +172,24 @@ def write_figures(plots, metrics, destination, summary):
         series = [line for line in plot.series.values() if line.x]
         if not series:
             continue
-        notes = chart_notes(plot, metrics)
+        measured = [line.label for line in series if not line.is_reference]
+        condition_metrics = [row for row in metrics if row["condition"] in measured]
+        notes = chart_notes(plot, condition_metrics or metrics)
         fig, ax = plt.subplots(figsize=(9, 5.1 + .24 * len(notes)), layout="constrained")
         fig.suptitle(plot.title, fontsize=15, fontweight="bold", color="#172737")
         ax.set(xlabel=plot.x_axis, ylabel=plot.y_axis)
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(color="#ccd6dc", linewidth=.55, alpha=.75)
         ax.set_axisbelow(True)
-        for index, line in enumerate(series):
-            color = "#343b42" if line.is_reference else palette[index % len(palette)]
+        measured_colors = {label: palette[index % len(palette)] for index, label in enumerate(measured)}
+        for line in series:
+            color = "#343b42" if line.is_reference else measured_colors[line.label]
             marker = "o" if len(line.x) <= 12 else None
             ax.plot(line.x, line.y, label=line.label, color=color, linewidth=1.65,
                     linestyle="--" if line.is_reference else "-", marker=marker, markersize=4)
         ax.legend(frameon=True, edgecolor="#d8e0e6", framealpha=.94, fontsize=8, loc="best")
         experiment = summary.get("experiment_name", summary.get("experiment_id", "Experiment"))
-        subtitle = f"FPVR PhysicsLab  ·  {experiment}  ·  {summary.get('trial_count', '?')} trials  ·  {summary.get('status', 'NOT EVALUATED')}"
+        subtitle = f"FPVR PhysicsLab  ·  {experiment}  ·  {summary.get('trial_count', '?')} run trials  ·  {summary.get('status', 'NOT EVALUATED')}"
         context = "\n".join(notes + [subtitle + "  ·  Simulated measurements"])
         ax.text(0, -.16, context, transform=ax.transAxes, fontsize=8, color="#465b6e", va="top")
         slug = re.sub(r"[^a-z0-9]+", "-", plot.title.casefold()).strip("-") or "plot"
