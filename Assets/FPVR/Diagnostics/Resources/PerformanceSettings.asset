@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49643a2c8a57439e848f80f8c34577ed, type: 3}
+  m_Name: PerformanceSettings
+  m_EditorClassIdentifier: 
+  keyboardToggle: <Keyboard>/f8
+  questToggle: <XRController>{LeftHand}/secondaryButton
+  gamepadToggle: <Gamepad>/rightStickPress
+  defaultDurationSeconds: 120
+  durationPresets: 0f0000001e0000003c00000078000000b40000002c010000
+  defaultScenario: 1
+  targetRenderedFps: 72
+  requiredFlightSeconds: 120
+  requiredEnvironments:
+  - Meadow
+  - Practice Hangar
+  targetHeadset: Quest 3S
+  inputTargetMs: 100
+  requiredInputPercent: 95
+  requiredInputEvents: 100
+  referenceInputScene: FPVR_Tutorials
+  referenceInputCourse: free-flight
+  hazardInputTargetMs: 50

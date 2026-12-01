@@ -1,3 +1,4 @@
+using FPVR.Diagnostics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
@@ -55,6 +56,7 @@ namespace FPVR
         public Vector2 LeftStick { get; private set; }
         public Vector2 RightStick { get; private set; }
         public System.Action ResetCourse;
+        public event System.Action<InputLatencySample> InputLatencyMeasured;
 
         // Motor order: front-left, front-right, back-left, back-right.
         // Opposite diagonals counter-rotate, viewed along local +Y.
@@ -62,6 +64,7 @@ namespace FPVR
         readonly float[] motorSpeed = new float[4]; // rad/s, magnitudes
         readonly float[] motorCommand = new float[4]; // newtons
         readonly float[] motorThrust = new float[4]; // actual mean thrust this physics step
+        readonly InputLatencyTracker inputLatency = new InputLatencyTracker();
         Vector3 spawn, rateIntegral;
         Quaternion spawnRotation;
         Vector2 tilt, keyTilt;
@@ -111,10 +114,13 @@ namespace FPVR
                 "<XRController>{RightHand}/{Primary2DAxis}", "<XRController>{RightHand}/thumbstick");
             resetAction = XRAction("Reset", InputActionType.Button,
                 "<XRController>{LeftHand}/primaryButton", "<XRController>{LeftHand}/{PrimaryButton}");
+            inputLatency.Deadzone = stickDeadzone;
+            inputLatency.Connect(leftStickAction, rightStickAction);
         }
 
         void OnDisable()
         {
+            inputLatency.Disconnect();
             leftStickAction?.Dispose(); rightStickAction?.Dispose(); resetAction?.Dispose();
             leftStickAction = rightStickAction = resetAction = null;
             armed = false;
@@ -128,77 +134,70 @@ namespace FPVR
         }
 
         static Vector2 Larger(Vector2 a, Vector2 b) => a.sqrMagnitude >= b.sqrMagnitude ? a : b;
-        static float Keys(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);
-        float Dead(float value)
-        {
-            float magnitude = Mathf.Abs(value);
-            return magnitude <= stickDeadzone ? 0 : Mathf.Sign(value) *
-                Mathf.Clamp01((magnitude - stickDeadzone) / (1f - stickDeadzone));
-        }
 
         void Update()
         {
             if (!hasFocus) return;
-            bool reset = false;
-            Vector2 targetTilt = Vector2.zero;
-            float targetThrottle = 0, targetYaw = 0;
             var keyboard = Keyboard.current;
-            if (keyboard != null)
-            {
-                // Mode 2 equivalents: Space/Shift throttle, A/D yaw, Q/E roll, W/S pitch.
-                // Forward stick (W/up arrow) pitches the nose DOWN, as on an FPV transmitter.
-                targetTilt = new Vector2(Keys(keyboard.eKey.isPressed, keyboard.qKey.isPressed),
-                    Keys(keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed,
-                        keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed));
-                targetThrottle = Keys(keyboard.spaceKey.isPressed,
-                    keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed || keyboard.leftCtrlKey.isPressed);
-                targetYaw = Keys(keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed,
-                    keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed);
-                reset = keyboard.rKey.isPressed;
-            }
+            var keys = FlightInputValues.ReadKeyboard(keyboard);
+            bool reset = keyboard != null && keyboard.rKey.isPressed;
             // Exact first-order response instead of frame-dependent increments; axes stay independent.
             float response = 1f - Mathf.Exp(-Mathf.Max(0, keyResponse) * Time.deltaTime);
-            keyTilt = Vector2.Lerp(keyTilt, targetTilt, response);
-            keyThrottle = Mathf.Lerp(keyThrottle, targetThrottle, response);
-            keyYaw = Mathf.Lerp(keyYaw, targetYaw, response);
+            keyTilt = Vector2.Lerp(keyTilt, new Vector2(keys.Roll, keys.Pitch), response);
+            keyThrottle = Mathf.Lerp(keyThrottle, keys.Throttle, response);
+            keyYaw = Mathf.Lerp(keyYaw, keys.Yaw, response);
             tilt = keyTilt; throttle = keyThrottle; yaw = keyYaw;
-            bool input = targetTilt != Vector2.zero || targetThrottle != 0 || targetYaw != 0;
 
             var gamepad = Gamepad.current;
+            FlightInputValues pad = default;
             if (gamepad != null)
             {
-                input |= ApplySticks(gamepad.leftStick.ReadValue(), gamepad.rightStick.ReadValue());
+                pad = FlightInputValues.FromSticks(gamepad.leftStick.ReadValue(), gamepad.rightStick.ReadValue(), stickDeadzone);
+                ApplySticks(pad);
                 reset |= gamepad.buttonNorth.isPressed;
             }
             var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
             var right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out Vector2 ls);
             right.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out Vector2 rs);
-            if (leftStickAction != null) ls = Larger(ls, leftStickAction.ReadValue<Vector2>());
-            if (rightStickAction != null) rs = Larger(rs, rightStickAction.ReadValue<Vector2>());
+            Vector2 actionLeft = leftStickAction?.ReadValue<Vector2>() ?? Vector2.zero;
+            Vector2 actionRight = rightStickAction?.ReadValue<Vector2>() ?? Vector2.zero;
+            ls = Larger(ls, actionLeft);
+            rs = Larger(rs, actionRight);
             LeftStick = ls; RightStick = rs;
-            input |= ApplySticks(ls, rs);
+            var xr = FlightInputValues.FromSticks(ls, rs, stickDeadzone);
+            ApplySticks(xr);
             if (left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primaryButton, out bool x)) reset |= x;
             reset |= resetAction != null && resetAction.IsPressed();
 
             if (reset)
             {
                 if (!previousReset) ResetDrone();
+                else inputLatency.Clear();
             }
-            else if (input && !armed && !crashed) armed = true;
+            else
+            {
+                if ((keys.Active || pad.Active || xr.Active) && !armed && !crashed) armed = true;
+                if (!Body.isKinematic && armed && !crashed)
+                    inputLatency.Latch(keyboard, keys, gamepad, pad, leftStickAction?.activeControl,
+                        rightStickAction?.activeControl, FlightInputValues.FromSticks(actionLeft, actionRight, stickDeadzone),
+                        xr, FlightCommands());
+                else
+                    inputLatency.Clear();
+            }
+            inputLatency.Deadzone = stickDeadzone;
             previousReset = reset;
         }
 
-        bool ApplySticks(Vector2 left, Vector2 right)
+        void ApplySticks(FlightInputValues sticks)
         {
-            left = new Vector2(Dead(left.x), Dead(left.y));
-            right = new Vector2(Dead(right.x), Dead(right.y));
-            if (right.x != 0) tilt.x = right.x;
-            if (right.y != 0) tilt.y = right.y;
-            if (left.y != 0) throttle = left.y;
-            if (left.x != 0) yaw = left.x;
-            return left != Vector2.zero || right != Vector2.zero;
+            if (sticks.Roll != 0) tilt.x = sticks.Roll;
+            if (sticks.Pitch != 0) tilt.y = sticks.Pitch;
+            if (sticks.Throttle != 0) throttle = sticks.Throttle;
+            if (sticks.Yaw != 0) yaw = sticks.Yaw;
         }
+
+        FlightInputValues FlightCommands() => new FlightInputValues(throttle, tilt.y, tilt.x, yaw);
 
         float RateCurve(float value) => Mathf.Lerp(value, value * value * value, stickExpo);
 
@@ -211,7 +210,11 @@ namespace FPVR
 
         void FixedUpdate()
         {
-            if (Body.isKinematic) return;
+            if (Body.isKinematic)
+            {
+                inputLatency.DiscardLatched();
+                return;
+            }
             float dt = Time.fixedDeltaTime;
             Quaternion rotation = Body.rotation;
             Quaternion inverse = Quaternion.Inverse(rotation);
@@ -259,6 +262,8 @@ namespace FPVR
             LocalTorque = motorTorque;
             float actualForce = motorThrust[0] + motorThrust[1] + motorThrust[2] + motorThrust[3];
             Thrust = hoverForce > .0001f ? actualForce / hoverForce : 0;
+            // End the measurement after updating the simulation's motor state and forces.
+            inputLatency.Complete(FlightCommands(), armed && !crashed, powered, InputLatencyMeasured);
         }
 
         // Keep total thrust set by throttle. Limit pitch/roll first, then fit yaw into the
@@ -335,6 +340,7 @@ namespace FPVR
 
         public void ResetDrone()
         {
+            inputLatency.Clear();
             Body.isKinematic = false;
             Body.linearVelocity = Body.angularVelocity = Vector3.zero;
             Body.position = spawn; Body.rotation = spawnRotation;
@@ -352,6 +358,7 @@ namespace FPVR
             if (armed && collision.relativeVelocity.magnitude > crashSpeed)
             {
                 crashed = true; armed = false;
+                inputLatency.Clear();
                 // Cut motor commands, but let the physics solver handle impact and the wreck's fall.
                 // RPM decays naturally; neither linear nor angular momentum is erased here.
             }
@@ -360,6 +367,7 @@ namespace FPVR
         void OnApplicationFocus(bool focus)
         {
             hasFocus = focus;
+            inputLatency.SetFocus(focus);
             if (!focus)
             {
                 armed = false;
