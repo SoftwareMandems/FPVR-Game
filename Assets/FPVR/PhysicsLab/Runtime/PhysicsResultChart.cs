@@ -7,6 +7,7 @@ namespace FPVR.PhysicsLab
 {
     // One batched mesh for the plot grid and measured/reference series. Results plots
     // stay static until the operator selects a different graph or completes a new run.
+    [RequireComponent(typeof(CanvasRenderer))]
     sealed class PhysicsResultChart : Graphic
     {
         static readonly Color32[] Palette =

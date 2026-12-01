@@ -66,6 +66,7 @@ namespace FPVR.PhysicsLab.EditorTools
             var runner = lab.Runner;
             var recorder = drone.GetComponent<FlightTelemetryRecorder>();
             Require(recorder && !drone.Body.useGravity, "The lab drone must use the existing gravity path and recorder.");
+            CheckGraphics(lab);
             float gravity = drone.gravity, airDensity = drone.airDensity, step = Time.fixedDeltaTime;
             float previousScale = Time.timeScale;
             string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "PhysicsLabVerification"));
@@ -123,6 +124,18 @@ namespace FPVR.PhysicsLab.EditorTools
                 }
             }
             finally { Time.timeScale = previousScale; }
+        }
+
+        static void CheckGraphics(PhysicsLabSession lab)
+        {
+            var overlay = lab.GetComponent<PhysicsTelemetryOverlay>();
+            Require(overlay && !overlay.IsVisible, "The flight overlay should start hidden.");
+            overlay.SetVisible(true);
+            var custom = lab.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)
+                .Where(graphic => graphic.GetType().Name is "PhysicsResultChart" or "PhysicsMotorDiagram").ToArray();
+            Require(custom.Length == 2 && custom.All(graphic => graphic.TryGetComponent<CanvasRenderer>(out _)),
+                "The result plot and motor diagram must each have a CanvasRenderer.");
+            overlay.SetVisible(false);
         }
 
         static void CheckSamples(PhysicsExperimentResult result, float step)

@@ -185,6 +185,7 @@ namespace FPVR.PhysicsLab
 
     // Motor intensities use the configured per-motor limit. The arrow projects the applied
     // total thrust onto the world-horizontal plane in the drone's current heading frame.
+    [RequireComponent(typeof(CanvasRenderer))]
     sealed class PhysicsMotorDiagram : Graphic
     {
         static readonly Vector2[] Arms = { new Vector2(-1, 1), new Vector2(1, 1), new Vector2(-1, -1), new Vector2(1, -1) };
