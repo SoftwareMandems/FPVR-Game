@@ -84,6 +84,8 @@ namespace FPVR.Tutorials
                             Box("Meadow boundary cap", new Vector3(side * 22, 1.25f, z), new Vector3(.55f, .1f, .55f), white, false);
                         }
             }
+            if (!regular)
+                TutorialScenery.Create(layout, hangar, Paint);
             if (regular)
             {
                 var obstacleMaterial = Paint(canyon ? new Color(.30f, .16f, .11f) : new Color(.85f, .30f, .10f));
