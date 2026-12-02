@@ -81,4 +81,6 @@ For a standalone Quest APK, install Android Build Support and select the Android
 
 ## Performance notes
 
+Use the in-flight diagnostics overlay to capture frame delivery, software input response, and benchmark CSVs. See [Performance diagnostics](PERFORMANCE.md).
+
 On a standalone Quest, screen-space ambient occlusion and bloom are expensive. If the frame rate drops, untick **Screen Space Ambient Occlusion** in `Assets/FPVR_URP_Renderer.asset`.
