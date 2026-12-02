@@ -148,7 +148,8 @@ namespace FPVR.PhysicsLab
             if (!runner) return;
             ui.Layout(activeCamera, ScreenSize, new Vector3(0, 0, 2.45f), .00146f);
             ReadExport();
-            if (Application.isFocused || Application.isBatchMode) ReadControls();
+            if (!FlightSettingsMenu.IsBlockingInput && (Application.isFocused || Application.isBatchMode))
+                ReadControls();
             double now = Time.realtimeSinceStartupAsDouble;
             if (now < nextRefresh) return;
             nextRefresh = now + .12;

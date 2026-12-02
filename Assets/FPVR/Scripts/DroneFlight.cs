@@ -149,7 +149,7 @@ namespace FPVR
 
         void Update()
         {
-            if (!hasFocus || experimentControl) return;
+            if (!hasFocus || experimentControl || FlightSettingsMenu.IsBlockingInput) return;
             var keyboard = Keyboard.current;
             var keys = FlightInputValues.ReadKeyboard(keyboard);
             bool reset = keyboard != null && keyboard.rKey.isPressed;
@@ -245,7 +245,9 @@ namespace FPVR
         float Collective(float hoverForce)
         {
             float totalLimit = 4f * Mathf.Max(.01f, maxMotorThrust);
-            float collective = throttle < 0 ? hoverForce * (1f + throttle) : Mathf.Lerp(hoverForce, totalLimit, throttle);
+            float throttleInput = experimentControl ? throttle : FlightSensitivity.ShapeThrottle(throttle);
+            float collective = throttleInput < 0 ? hoverForce * (1f + throttleInput) :
+                Mathf.Lerp(hoverForce, totalLimit, throttleInput);
             return Mathf.Clamp(collective, 0, totalLimit);
         }
 
@@ -283,8 +285,14 @@ namespace FPVR
             Vector3 desiredRate = Vector3.zero;
             if (powered)
             {
-                desiredRate = Vector3.Scale(maxRates, new Vector3(
-                    RateCurve(tilt.y), RateCurve(yaw), -RateCurve(tilt.x))) * Mathf.Deg2Rad;
+                Vector3 rateInput = new Vector3(RateCurve(tilt.y), RateCurve(yaw), -RateCurve(tilt.x));
+                if (!experimentControl)
+                {
+                    rateInput.x *= FlightSensitivity.Multiplier(FlightSensitivity.Axis.Pitch);
+                    rateInput.y *= FlightSensitivity.Multiplier(FlightSensitivity.Axis.Yaw);
+                    rateInput.z *= FlightSensitivity.Multiplier(FlightSensitivity.Axis.Roll);
+                }
+                desiredRate = Vector3.Scale(maxRates, rateInput) * Mathf.Deg2Rad;
                 Vector3 error = desiredRate - omega;
                 Vector3 acceleration = error * rateGain + rateIntegral * rateIntegralGain;
                 // Feed forward rigid-body gyroscopic coupling; the physical term below still runs

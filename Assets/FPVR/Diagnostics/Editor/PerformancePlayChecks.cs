@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using System.IO;
+using FPVR.Tutorials;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UI;
 
 namespace FPVR.Diagnostics.EditorTools
 {
@@ -80,17 +82,23 @@ namespace FPVR.Diagnostics.EditorTools
             var menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
             Require(menu && !UnityEngine.Object.FindAnyObjectByType<PerformanceOverlay>(), "Diagnostics should stay out of the main menu.");
             menu.Play();
+            var demoButton = menu.transform.Find("Level Selection/Demo Level")?.GetComponent<Button>();
+            Require(demoButton && demoButton.IsInteractable(), "The level selector must offer Demo Level.");
+            demoButton.onClick.Invoke();
 
             PerformanceMonitor monitor = null;
+            TutorialHud briefing = null;
             double deadline = EditorApplication.timeSinceStartup + 45;
-            while (!monitor && EditorApplication.timeSinceStartup < deadline)
+            while ((!monitor || !briefing) && EditorApplication.timeSinceStartup < deadline)
             {
                 monitor = UnityEngine.Object.FindAnyObjectByType<PerformanceMonitor>();
-                if (!monitor) yield return null;
+                briefing = UnityEngine.Object.FindAnyObjectByType<TutorialHud>();
+                if (!monitor || !briefing) yield return null;
             }
             var overlay = UnityEngine.Object.FindAnyObjectByType<PerformanceOverlay>();
             var drone = UnityEngine.Object.FindAnyObjectByType<DroneFlight>();
             Require(monitor && overlay && drone && !overlay.IsVisible, "Demo flight should start with diagnostics hidden.");
+            Require(briefing && !briefing.Flying && drone.Body.isKinematic, "Demo Level must start with a flight briefing.");
             Require(monitor.ReadOverlaySnapshot().DurationSeconds == 120, "The default benchmark duration must be 120 seconds.");
 
             var previousKeyboard = Keyboard.current;
@@ -105,6 +113,12 @@ namespace FPVR.Diagnostics.EditorTools
             try
             {
                 yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Enter));
+                deadline = EditorApplication.timeSinceStartup + 10;
+                while (!briefing.Flying && EditorApplication.timeSinceStartup < deadline) yield return null;
+                Require(briefing.Flying && drone.isActiveAndEnabled && !drone.Body.isKinematic,
+                    "Confirming the briefing with neutral controls must enter flight.");
+
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F8));
                 deadline = EditorApplication.timeSinceStartup + 10;
                 while (!overlay.IsVisible && EditorApplication.timeSinceStartup < deadline) yield return null;

@@ -97,7 +97,6 @@ namespace FPVR.Tutorials.EditorTools
             if (!demo) throw new InvalidOperationException("Demo rig template is missing.");
             var drone = demo.drone; var pilot = demo.pilot; var rotors = demo.rotors;
             UnityEngine.Object.DestroyImmediate(demo.gateContainer.gameObject);
-            if (demo.vrHud) UnityEngine.Object.DestroyImmediate(demo.vrHud.gameObject);
             UnityEngine.Object.DestroyImmediate(demo.gameObject);
             foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
                 if (root.name == "Environment") UnityEngine.Object.DestroyImmediate(root);
