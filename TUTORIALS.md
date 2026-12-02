@@ -39,7 +39,7 @@ Completed course results are saved locally as guest results in `Application.pers
 
 ## Main menu integration
 
-**Select Level** shows every activity from the tutorial and regular course catalogs. Choosing one opens its briefing. **Choose another level** returns to the combined list and **Return to main menu** goes to the startup screen. The **Demo course** option loads the original training scene.
+**Select Level** lists **Demo Level** first, followed by the tutorials and regular courses. Choosing a level opens its briefing. **Choose another level** returns to the combined list and **Return to main menu** goes to the startup screen.
 
 Both flight scenes are enabled in the shared build scene list. If a build profile overrides the shared list, enable both flight scenes and keep `MainMenu` first. The direct editor shortcuts still start at the selector for their respective scene.
 
@@ -100,6 +100,6 @@ Use **FPVR > Tutorials > Validate Tutorial Content** for the automated course/at
 8. **Local persistence:** Complete a course offline, inspect the saved guest result for required fields, restart the application, and confirm the record remains. Exercise a save failure and confirm the review still appears with a useful save message. Exiting or crashing without completion must not create a completed record.
 9. **Stationary/headset flow:** While seated, use only each supported controller to select, read, start, pause, recover, restart, review, and leave. Repeat standing without walking. Check readability and reachability with the headset on, including the longest crash message and the full control guide. Test PCVR with a tracked headset and gamepad while motion controllers are inactive. Repeat hardware/tracking loss checks during flight and before resuming. During the release-controls warmup, verify Cancel with keyboard, gamepad and Quest inputs even while a stick is held or tracking is unavailable.
 10. **Reliability and performance:** Run 20 crash/respawn cycles in each environment (NFR-REL-01), checking checkpoint consistency throughout. Measure the SRS frame-rate/input thresholds on target hardware. Also verify the 30-minute break reminder and the repeated-crash practice suggestion.
-11. **Application integration:** Start at the main menu and open each briefing from **Select Level**. From a briefing, pause screen, and completion review, test both return destinations. Verify that **Demo course** opens the original training scene.
+11. **Application integration:** Start at the main menu and open each briefing from **Select Level**, including **Demo Level** under **Demo**. From a briefing, pause screen, and completion review, test both return destinations.
 
 Source-level/unit checks do not substitute for these Unity physics, input, rendering, persistence, and headset checks. Record untested hardware checks as unverified, rather than passed.

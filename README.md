@@ -12,7 +12,7 @@ An FPV drone training game for Meta Quest, built in Unity. Fly a drone through a
 
 1. Clone the repo and open the folder in Unity Hub (**Add → Add project from disk**). The first import takes a few minutes.
 2. Import the drone model from the Asset Store. See [Drone model (Asset Store)](#drone-model-asset-store) below.
-3. Press **Play** in Unity, then choose **Select Level** in the FPVR menu. Choose a tutorial, free flight, or a regular obstacle course to open its briefing. **Demo course** opens the original training course.
+3. Press **Play** in Unity, then choose **Select Level** in the FPVR menu. Choose **Demo Level** under **Demo**, a tutorial, or a regular obstacle course. Each opens its own briefing.
 
 Open `Assets/FPVR/Scenes/MainMenu.unity` to edit the startup menu in the Hierarchy. The scene list in **File → Build Profiles** starts with `MainMenu` and includes both level scenes and the original `FPVR_Demo` scene.
 
@@ -35,7 +35,7 @@ Don't commit anything from `Assets/Realistic Drone/`.
 
 ## Controls
 
-The motors start as soon as you touch any flight control.
+Choose **Start flight** in the briefing. The motors start when you touch a flight control.
 
 | Action | Keyboard | Gamepad | Quest controllers |
 |---|---|---|---|
@@ -44,6 +44,7 @@ The motors start as soon as you touch any flight control.
 | Roll | Q / E | Right stick left/right | Right thumbstick left/right |
 | Throttle | Space up, Shift or Left Ctrl down | Left stick up/down | Left thumbstick up/down |
 | Reset | R | Y | X |
+| Pause | Esc / P | Start | B |
 | Chase camera (non-VR) | C | | |
 | Recenter VR view | V | | |
 

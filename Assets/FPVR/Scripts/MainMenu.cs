@@ -60,7 +60,7 @@ namespace FPVR
 
             loading = true;
             levelSelection.SetStatus("Loading level…", loading: true);
-            if (courseId != null) LevelSelectionNavigation.QueueCourse(scenePath, courseId, gameObject.scene.path);
+            LevelSelectionNavigation.QueueCourse(scenePath, courseId, gameObject.scene.path);
             SceneManager.LoadSceneAsync(buildIndex, LoadSceneMode.Single);
         }
     }

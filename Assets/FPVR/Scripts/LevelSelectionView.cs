@@ -35,6 +35,9 @@ namespace FPVR
             AddText(panel, "Title", "Select a level", 50, Ink, Margin, 22f, ContentWidth, 60f, FontStyle.Bold);
 
             float top = 98f;
+            AddSectionHeading("DEMO", ref top);
+            AddLevel("Demo Level", "Demo Level", demo, ref top);
+            top += 9f;
             AddCourses("TUTORIALS", TutorialCourseCatalog.All, selectTutorial, ref top);
             top += 9f;
             AddCourses("REGULAR COURSES", ObstacleCourseCatalog.All, selectCourse, ref top);
@@ -45,12 +48,8 @@ namespace FPVR
             AddText(backButton, "Label", "Back to main menu", 21, Accent, 14f, 0f, backWidth - 28f, 48f)
                 .alignment = TextAnchor.MiddleCenter;
 
-            const float demoWidth = 166f;
-            var demoButton = AddButton("Demo course", Width - Margin - demoWidth, top, demoWidth, 48f, demo);
-            AddText(demoButton, "Label", "Demo course", 21, Detail, 14f, 0f, demoWidth - 28f, 48f)
-                .alignment = TextAnchor.MiddleCenter;
             status = AddText(panel, "Status", "", 19, Ink, Margin + backWidth + 16f, top,
-                ContentWidth - backWidth - demoWidth - 32f, 48f);
+                ContentWidth - backWidth - 16f, 48f);
             status.alignment = TextAnchor.MiddleCenter;
             panel.sizeDelta = new Vector2(Width, top + 74f);
         }
@@ -76,18 +75,29 @@ namespace FPVR
 
         void AddCourses(string heading, TutorialCourse[] courses, Action<TutorialCourse> select, ref float top)
         {
-            AddText(panel, heading, heading, 21, Accent, Margin, top, ContentWidth, 31f, FontStyle.Bold);
-            top += 36f;
+            AddSectionHeading(heading, ref top);
 
             foreach (var course in courses)
             {
-                var row = AddButton(course.Id, Margin, top, ContentWidth, RowHeight, () => select(course));
-                AddText(row, "Name", course.Name, 28, Ink, 17f, 0f, 420f, RowHeight, FontStyle.Bold);
+                var row = AddLevel(course.Id, course.Name, () => select(course), ref top);
                 var difficulty = AddText(row, "Difficulty", course.FreeFlight ? "Practice" : course.Difficulty.ToString(),
                     22, Detail, 449f, 0f, ContentWidth - 467f, RowHeight);
                 difficulty.alignment = TextAnchor.MiddleRight;
-                top += RowHeight + RowGap;
             }
+        }
+
+        void AddSectionHeading(string heading, ref float top)
+        {
+            AddText(panel, heading, heading, 21, Accent, Margin, top, ContentWidth, 31f, FontStyle.Bold);
+            top += 36f;
+        }
+
+        RectTransform AddLevel(string name, string label, Action click, ref float top)
+        {
+            var row = AddButton(name, Margin, top, ContentWidth, RowHeight, click);
+            AddText(row, "Name", label, 28, Ink, 17f, 0f, 420f, RowHeight, FontStyle.Bold);
+            top += RowHeight + RowGap;
+            return row;
         }
 
         RectTransform AddButton(string name, float left, float top, float width, float height, Action click)
