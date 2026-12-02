@@ -129,6 +129,16 @@ namespace FPVR
             hud.IsVR = XRSettings.isDeviceActive;
             hadXR |= hud.IsVR;
             input.Poll();
+            if (FlightSettingsMenu.IsBlockingInput)
+            {
+                if (phase == TutorialPhase.Flying)
+                {
+                    if (drone.crashed) ShowMenu(TutorialPhase.Crashed);
+                    else PauseFlight();
+                }
+                neutralTime = 0;
+                return;
+            }
             if (input.Restart)
             {
                 drone.ResetDrone();
@@ -320,7 +330,7 @@ namespace FPVR
                 case TutorialPhase.Flying:
                     hud.Title = "Demo Level";
                     hud.Body = progress + $"\nAltitude {Mathf.Max(0, drone.transform.position.y):F1} m   Speed {drone.Body.linearVelocity.magnitude:F1} m/s" +
-                        "\nEsc / P / Start / Quest B: pause and controls";
+                        "\nP / Start / Quest B: pause   Esc / Quest Menu: settings";
                     hud.Options = Array.Empty<string>();
                     break;
                 case TutorialPhase.Paused:
