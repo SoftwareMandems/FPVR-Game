@@ -58,6 +58,18 @@ namespace FPVR
         public System.Action ResetCourse;
         public event System.Action<InputLatencySample> InputLatencyMeasured;
 
+        // A telemetry reader pairs these applied quantities with the following solved Rigidbody state.
+        internal long PhysicsStep { get; private set; }
+        internal float PhysicsStepSeconds { get; private set; }
+        internal float AppliedMassKg { get; private set; }
+        internal float AppliedGravity { get; private set; }
+        internal FlightInputValues AppliedInputs { get; private set; }
+        internal Vector3 AppliedBodyRate { get; private set; }
+        internal Vector3 AppliedWorldThrust { get; private set; }
+        internal Vector3 AppliedBodyTorque { get; private set; }
+        internal bool AppliedArmed { get; private set; }
+        internal event System.Action<Collision, bool> PhysicsCollision;
+
         // Motor order: front-left, front-right, back-left, back-right.
         // Opposite diagonals counter-rotate, viewed along local +Y.
         static readonly float[] Spin = { -1, 1, 1, -1 };
@@ -69,7 +81,7 @@ namespace FPVR
         Quaternion spawnRotation;
         Vector2 tilt, keyTilt;
         float throttle, yaw, keyThrottle, keyYaw;
-        bool previousReset, hasFocus = true, originalGravity;
+        bool previousReset, hasFocus = true, originalGravity, experimentControl;
         float originalLinearDamping, originalAngularDamping, originalMaxAngularVelocity;
         InputAction leftStickAction, rightStickAction, resetAction;
 
@@ -137,7 +149,7 @@ namespace FPVR
 
         void Update()
         {
-            if (!hasFocus || FlightSettingsMenu.IsBlockingInput) return;
+            if (!hasFocus || experimentControl || FlightSettingsMenu.IsBlockingInput) return;
             var keyboard = Keyboard.current;
             var keys = FlightInputValues.ReadKeyboard(keyboard);
             bool reset = keyboard != null && keyboard.rKey.isPressed;
@@ -199,6 +211,46 @@ namespace FPVR
 
         FlightInputValues FlightCommands() => new FlightInputValues(throttle, tilt.y, tilt.x, yaw);
 
+        // Lab inputs begin at the effective flight axes, after hardware deadzones and keyboard smoothing.
+        internal void SetExperimentCommand(bool motorsArmed, float throttle, float pitch, float roll, float yaw)
+        {
+            if (!experimentControl) inputLatency.Clear();
+            experimentControl = true;
+            armed = motorsArmed && !crashed;
+            this.throttle = Mathf.Clamp(throttle, -1, 1);
+            tilt = new Vector2(Mathf.Clamp(roll, -1, 1), Mathf.Clamp(pitch, -1, 1));
+            this.yaw = Mathf.Clamp(yaw, -1, 1);
+        }
+
+        internal void ClearExperimentCommand()
+        {
+            if (!experimentControl) return;
+            experimentControl = armed = previousReset = false;
+            throttle = yaw = keyThrottle = keyYaw = 0;
+            tilt = keyTilt = LeftStick = RightStick = Vector2.zero;
+            inputLatency.Clear();
+        }
+
+        // Set initial rotor state for a trimmed trial. The next physics step still computes and applies the forces.
+        internal void InitializeExperimentMotorsAtCollective()
+        {
+            if (!experimentControl || !armed) return;
+            float totalLimit = 4f * Mathf.Max(.01f, maxMotorThrust);
+            float speed = MaximumMotorSpeed() * Mathf.Sqrt(Collective(Body.mass * gravity) / totalLimit);
+            for (int i = 0; i < motorSpeed.Length; i++) motorSpeed[i] = speed;
+        }
+
+        float MaximumMotorSpeed() => Mathf.Max(1, maxMotorRpm) * (2f * Mathf.PI / 60f);
+
+        float Collective(float hoverForce)
+        {
+            float totalLimit = 4f * Mathf.Max(.01f, maxMotorThrust);
+            float throttleInput = experimentControl ? throttle : FlightSensitivity.ShapeThrottle(throttle);
+            float collective = throttleInput < 0 ? hoverForce * (1f + throttleInput) :
+                Mathf.Lerp(hoverForce, totalLimit, throttleInput);
+            return Mathf.Clamp(collective, 0, totalLimit);
+        }
+
         float RateCurve(float value) => Mathf.Lerp(value, value * value * value, stickExpo);
 
         // Inertia maps local angular velocity/acceleration into local momentum/torque.
@@ -228,18 +280,19 @@ namespace FPVR
             // sticks -> body rates -> PI angular acceleration -> I*alpha -> four motor forces
             // -> RPM target -> dRPM/dt=(target-RPM)/tau -> F=kF*RPM² -> rigid-body motion.
             float hoverForce = Body.mass * gravity;
-            float totalLimit = 4f * Mathf.Max(.01f, maxMotorThrust);
-            float throttleInput = FlightSensitivity.ShapeThrottle(throttle);
-            float collective = throttleInput < 0 ? hoverForce * (1f + throttleInput) :
-                Mathf.Lerp(hoverForce, totalLimit, throttleInput);
-            collective = Mathf.Clamp(collective, 0, totalLimit);
+            float collective = Collective(hoverForce);
             bool powered = armed && !crashed && collective > .0001f;
+            Vector3 desiredRate = Vector3.zero;
             if (powered)
             {
-                Vector3 desiredRate = Vector3.Scale(maxRates, new Vector3(
-                    RateCurve(tilt.y) * FlightSensitivity.Multiplier(FlightSensitivity.Axis.Pitch),
-                    RateCurve(yaw) * FlightSensitivity.Multiplier(FlightSensitivity.Axis.Yaw),
-                    -RateCurve(tilt.x) * FlightSensitivity.Multiplier(FlightSensitivity.Axis.Roll))) * Mathf.Deg2Rad;
+                Vector3 rateInput = new Vector3(RateCurve(tilt.y), RateCurve(yaw), -RateCurve(tilt.x));
+                if (!experimentControl)
+                {
+                    rateInput.x *= FlightSensitivity.Multiplier(FlightSensitivity.Axis.Pitch);
+                    rateInput.y *= FlightSensitivity.Multiplier(FlightSensitivity.Axis.Yaw);
+                    rateInput.z *= FlightSensitivity.Multiplier(FlightSensitivity.Axis.Roll);
+                }
+                desiredRate = Vector3.Scale(maxRates, rateInput) * Mathf.Deg2Rad;
                 Vector3 error = desiredRate - omega;
                 Vector3 acceleration = error * rateGain + rateIntegral * rateIntegralGain;
                 // Feed forward rigid-body gyroscopic coupling; the physical term below still runs
@@ -261,12 +314,22 @@ namespace FPVR
             // Unity/PhysX integrates orientation as a quaternion; no Euler angles or angle targets.
             Vector3 gyroscopic = -Vector3.Cross(omega, Inertia(omega) + Vector3.up * rotorMomentum);
             Vector3 rotationalDrag = -Vector3.Scale(angularDrag, SquaredSigned(omega));
-            Body.AddTorque(rotation * (gyroscopic + rotationalDrag), ForceMode.Force);
+            Vector3 correctionTorque = gyroscopic + rotationalDrag;
+            Body.AddTorque(rotation * correctionTorque, ForceMode.Force);
             LocalTorque = motorTorque;
             float actualForce = motorThrust[0] + motorThrust[1] + motorThrust[2] + motorThrust[3];
             Thrust = hoverForce > .0001f ? actualForce / hoverForce : 0;
+            PhysicsStep++;
+            PhysicsStepSeconds = dt;
+            AppliedMassKg = Body.mass;
+            AppliedGravity = gravity;
+            AppliedInputs = FlightCommands();
+            AppliedBodyRate = desiredRate;
+            AppliedWorldThrust = (rotation * Vector3.up) * actualForce;
+            AppliedBodyTorque = motorTorque + correctionTorque;
+            AppliedArmed = armed;
             // End the measurement after updating the simulation's motor state and forces.
-            inputLatency.Complete(FlightCommands(), armed && !crashed, powered, InputLatencyMeasured);
+            inputLatency.Complete(AppliedInputs, armed && !crashed, powered, InputLatencyMeasured);
         }
 
         // Keep total thrust set by throttle. Limit pitch/roll first, then fit yaw into the
@@ -307,7 +370,7 @@ namespace FPVR
 
         Vector3 StepMotors(Quaternion rotation, float dt, out float rotorMomentum)
         {
-            float maxSpeed = Mathf.Max(1, maxMotorRpm) * (2f * Mathf.PI / 60f);
+            float maxSpeed = MaximumMotorSpeed();
             float thrustCoefficient = Mathf.Max(.01f, maxMotorThrust) / (maxSpeed * maxSpeed);
             float tau = Mathf.Max(.001f, motorTimeConstant), decay = Mathf.Exp(-dt / tau);
             float meanDecay = tau * (1f - decay) / dt;
@@ -358,20 +421,23 @@ namespace FPVR
 
         void OnCollisionEnter(Collision collision)
         {
+            bool triggeredCrash = false;
             if (armed && collision.relativeVelocity.magnitude > crashSpeed)
             {
+                triggeredCrash = !crashed;
                 crashed = true; armed = false;
                 inputLatency.Clear();
                 // Cut motor commands, but let the physics solver handle impact and the wreck's fall.
                 // RPM decays naturally; neither linear nor angular momentum is erased here.
             }
+            PhysicsCollision?.Invoke(collision, triggeredCrash);
         }
 
         void OnApplicationFocus(bool focus)
         {
             hasFocus = focus;
             inputLatency.SetFocus(focus);
-            if (!focus)
+            if (!focus && !experimentControl)
             {
                 armed = false;
                 tilt = keyTilt = Vector2.zero;

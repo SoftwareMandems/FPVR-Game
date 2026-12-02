@@ -85,3 +85,7 @@ For a standalone Quest APK, install Android Build Support and select the Android
 Use the in-flight diagnostics overlay to capture frame delivery, software input response, and benchmark CSVs. See [Performance diagnostics](PERFORMANCE.md).
 
 On a standalone Quest, screen-space ambient occlusion and bloom are expensive. If the frame rate drops, untick **Screen Space Ambient Occlusion** in `Assets/FPVR_URP_Renderer.asset`.
+
+## Physics verification
+
+In Unity, choose **FPVR > Physics Lab > Play Lab Scene** to run controlled experiments on the shared drone. Press **F5** during flight to toggle the telemetry overlay. See the [PhysicsLab guide](PHYSICS_LAB.md) for experimental results, CSV export, and charts.

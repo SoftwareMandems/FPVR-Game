@@ -44,7 +44,7 @@ namespace FPVR
             root.SetActive(false);
             root.transform.SetParent(parent, false);
             canvas = root.AddComponent<Canvas>();
-            canvas.sortingOrder = 100;
+            canvas.sortingOrder = 1000;
             raycaster = root.AddComponent<GraphicRaycaster>();
             var scaler = root.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
